@@ -1,0 +1,693 @@
+import 'dotenv/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import bcrypt from 'bcrypt';
+import {
+  ListedBy,
+  ListingStatus,
+  MediaType,
+  PricePeriod,
+  PrismaClient,
+  PropertyType,
+  TransactionType,
+  UserRole,
+  VerificationStatus,
+} from '../src/generated/client.js';
+
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL!,
+});
+const prisma = new PrismaClient({ adapter });
+
+const PLOT_SQM = 465;
+
+type SeedUserKey = 'owner' | 'agent' | 'tenant' | 'buyer';
+
+type SeedListing = {
+  key: string;
+  lister: Exclude<SeedUserKey, 'buyer'>;
+  type: PropertyType;
+  transactionType: TransactionType;
+  listedBy: ListedBy;
+  title: string;
+  description: string;
+  address: string;
+  neighborhood: string;
+  latitude: number;
+  longitude: number;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  propertySize: number | null;
+  landSize: number | null;
+  price: number;
+  agencyFee: number | null;
+  legalFee: number | null;
+  amenities: string[];
+  images: string[];
+};
+
+const images = {
+  duplex:
+    'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1600&q=80',
+  duplexInterior:
+    'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1600&q=80',
+  villa:
+    'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1600&q=80',
+  villaPool:
+    'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1600&q=80',
+  bungalow:
+    'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=1600&q=80',
+  bungalowYard:
+    'https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=1600&q=80',
+  apartment:
+    'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1600&q=80',
+  apartmentLiving:
+    'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1600&q=80',
+  room: 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=1600&q=80',
+  roomBath:
+    'https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?auto=format&fit=crop&w=1600&q=80',
+  land: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1600&q=80',
+  landFence:
+    'https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=1600&q=80',
+  shop: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1600&q=80',
+  shopFront:
+    'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1600&q=80',
+};
+
+const listings: SeedListing[] = [
+  {
+    key: 'glass-pavilion',
+    lister: 'owner',
+    type: PropertyType.HOUSE,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.OWNER,
+    title: 'Ewet Housing 4-Bed Duplex',
+    description:
+      'Owner-occupied duplex on a quiet street in Ewet Housing Estate. POP ceilings, fitted kitchen, BQ, and a paved compound with space for two cars.',
+    address: '14 Ewet Housing Estate',
+    neighborhood: 'Ewet Housing',
+    latitude: 5.0165,
+    longitude: 7.908,
+    bedrooms: 4,
+    bathrooms: 5,
+    propertySize: 280,
+    landSize: PLOT_SQM,
+    price: 85_000_000,
+    agencyFee: null,
+    legalFee: 1_500_000,
+    amenities: ['BQ', 'POP Ceiling', 'Paved Compound', 'Generator House'],
+    images: [images.duplex, images.duplexInterior],
+  },
+  {
+    key: 'horizon-residence',
+    lister: 'agent',
+    type: PropertyType.HOUSE,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.AGENT,
+    title: 'Shelter Afrique 5-Bed Residence',
+    description:
+      'Corner-piece family home in Shelter Afrique with a large living hall, study, and ensuite bedrooms. Gated street with estate security.',
+    address: '7 Atiku Abubakar Avenue',
+    neighborhood: 'Shelter Afrique',
+    latitude: 5.012,
+    longitude: 7.921,
+    bedrooms: 5,
+    bathrooms: 6,
+    propertySize: 360,
+    landSize: PLOT_SQM * 1.5,
+    price: 120_000_000,
+    agencyFee: 3_000_000,
+    legalFee: 2_000_000,
+    amenities: ['Gated Estate', 'Study', 'Ensuite Rooms', 'Security'],
+    images: [images.villa, images.villaPool],
+  },
+  {
+    key: 'cedar-slate',
+    lister: 'owner',
+    type: PropertyType.HOUSE,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.OWNER,
+    title: 'Osongama 3-Bed Bungalow',
+    description:
+      'Detached bungalow with a wide veranda and fruit trees. Direct from the owner; documents are ready for due diligence.',
+    address: '22 Osongama Estate',
+    neighborhood: 'Osongama',
+    latitude: 5.0008,
+    longitude: 7.8955,
+    bedrooms: 3,
+    bathrooms: 3,
+    propertySize: 165,
+    landSize: PLOT_SQM,
+    price: 45_000_000,
+    agencyFee: null,
+    legalFee: 800_000,
+    amenities: ['Veranda', 'Fruit Trees', 'Borehole', 'Deed of Assignment'],
+    images: [images.bungalow, images.bungalowYard],
+  },
+  {
+    key: 'aka-road-flat',
+    lister: 'agent',
+    type: PropertyType.APARTMENT,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.AGENT,
+    title: 'Aka Road 2-Bed Apartment',
+    description:
+      'Upstairs two-bedroom apartment facing Aka Road. Tiled throughout, prepaid meter, and dedicated parking for one car.',
+    address: '48 Aka Road',
+    neighborhood: 'Aka Offot',
+    latitude: 5.021,
+    longitude: 7.886,
+    bedrooms: 2,
+    bathrooms: 2,
+    propertySize: 95,
+    landSize: null,
+    price: 28_000_000,
+    agencyFee: 840_000,
+    legalFee: 500_000,
+    amenities: ['Prepaid Meter', 'Tiled', 'Parking', 'Water Heater'],
+    images: [images.apartment, images.apartmentLiving],
+  },
+  {
+    key: 'topanga-plateau',
+    lister: 'owner',
+    type: PropertyType.LAND,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.OWNER,
+    title: 'Itam 2-Plot Dry Land',
+    description:
+      'Two adjoining residential plots on dry land in Itam. Surveyed, fenced on two sides, with a C of O in process and a registered survey plan.',
+    address: 'Itam Layout, Plot 18–19',
+    neighborhood: 'Itam',
+    latitude: 5.058,
+    longitude: 7.903,
+    bedrooms: null,
+    bathrooms: null,
+    propertySize: null,
+    landSize: PLOT_SQM * 2,
+    price: 12_500_000,
+    agencyFee: null,
+    legalFee: 450_000,
+    amenities: ['C of O Processing', 'Surveyed', 'Fenced', 'Dry Land'],
+    images: [images.land, images.landFence],
+  },
+  {
+    key: 'ridge-site',
+    lister: 'agent',
+    type: PropertyType.LAND,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.AGENT,
+    title: 'Abak Road 4-Plot Frontage',
+    description:
+      'Four plots with road frontage off Abak Road. Suitable for a mini estate or warehouse. Beaconed and covered by a deed of assignment.',
+    address: 'Km 4 Abak Road',
+    neighborhood: 'Abak Road',
+    latitude: 5.0255,
+    longitude: 7.872,
+    bedrooms: null,
+    bathrooms: null,
+    propertySize: null,
+    landSize: PLOT_SQM * 4,
+    price: 32_000_000,
+    agencyFee: 1_600_000,
+    legalFee: 900_000,
+    amenities: ['Deed of Assignment', 'Surveyed', 'Road Frontage', 'Beaconed'],
+    images: [images.landFence, images.land],
+  },
+  {
+    key: 'use-offot-plot',
+    lister: 'owner',
+    type: PropertyType.LAND,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.OWNER,
+    title: 'Use Offot Single Plot',
+    description:
+      'One standard 50x100 plot in a developing layout. Owner selling directly. Accessible laterite road, close to the new residential cluster.',
+    address: 'Use Offot Layout, Plot 6',
+    neighborhood: 'Use Offot',
+    latitude: 5.008,
+    longitude: 7.938,
+    bedrooms: null,
+    bathrooms: null,
+    propertySize: null,
+    landSize: PLOT_SQM,
+    price: 6_500_000,
+    agencyFee: null,
+    legalFee: 250_000,
+    amenities: ['Deed of Assignment', '50x100', 'Laterite Access'],
+    images: [images.land],
+  },
+  {
+    key: 'aka-offot-plots',
+    lister: 'agent',
+    type: PropertyType.LAND,
+    transactionType: TransactionType.SALE,
+    listedBy: ListedBy.AGENT,
+    title: 'Aka Offot 3-Plot Cluster',
+    description:
+      'Three contiguous plots behind Aka Offot, already sand-filled on one side. Good for a private compound.',
+    address: 'Aka Offot Extension',
+    neighborhood: 'Aka Offot',
+    latitude: 5.0185,
+    longitude: 7.879,
+    bedrooms: null,
+    bathrooms: null,
+    propertySize: null,
+    landSize: PLOT_SQM * 3,
+    price: 18_000_000,
+    agencyFee: 900_000,
+    legalFee: 600_000,
+    amenities: ['Sand-filled', 'Surveyed', 'Contiguous Plots'],
+    images: [images.land, images.landFence],
+  },
+  {
+    key: 'wellington-rent',
+    lister: 'agent',
+    type: PropertyType.APARTMENT,
+    transactionType: TransactionType.RENT,
+    listedBy: ListedBy.AGENT,
+    title: 'Wellington Bassey 3-Bed Flat',
+    description:
+      'Newly painted 3-bedroom apartment on Wellington Bassey Way. Annual rent, with agency and legal at 10% each. Close to shops and the ring road.',
+    address: '31 Wellington Bassey Way',
+    neighborhood: 'Wellington Bassey',
+    latitude: 5.0365,
+    longitude: 7.9245,
+    bedrooms: 3,
+    bathrooms: 3,
+    propertySize: 120,
+    landSize: null,
+    price: 2_400_000,
+    agencyFee: 240_000,
+    legalFee: 240_000,
+    amenities: ['Newly Painted', 'Water Running', 'Tiled', 'Wardrobes'],
+    images: [images.apartment, images.apartmentLiving],
+  },
+  {
+    key: 'ewet-rent',
+    lister: 'owner',
+    type: PropertyType.APARTMENT,
+    transactionType: TransactionType.RENT,
+    listedBy: ListedBy.OWNER,
+    title: 'Ewet 2-Bed Owner Let',
+    description:
+      'Self-contained two-bedroom behind the estate clinic. Landlord lives on site, no agency fee. Borehole and inverter backup.',
+    address: '9 Ewet Housing Extension',
+    neighborhood: 'Ewet Housing',
+    latitude: 5.0192,
+    longitude: 7.9114,
+    bedrooms: 2,
+    bathrooms: 2,
+    propertySize: 78,
+    landSize: null,
+    price: 1_800_000,
+    agencyFee: null,
+    legalFee: 150_000,
+    amenities: ['Owner On Site', 'Inverter', 'Borehole', 'Furnished Kitchen'],
+    images: [images.apartmentLiving, images.apartment],
+  },
+  {
+    key: 'itam-room',
+    lister: 'tenant',
+    type: PropertyType.ROOM,
+    transactionType: TransactionType.RENT,
+    listedBy: ListedBy.TENANT,
+    title: 'Itam Ensuite Room (Tenant Transfer)',
+    description:
+      'Current tenant relocating and transferring an ensuite room in a quiet compound. Annual rent already due next quarter. Shared kitchen and courtyard.',
+    address: 'Itam Housing, Block C',
+    neighborhood: 'Itam',
+    latitude: 5.0548,
+    longitude: 7.9062,
+    bedrooms: 1,
+    bathrooms: 1,
+    propertySize: 18,
+    landSize: null,
+    price: 450_000,
+    agencyFee: 45_000,
+    legalFee: 45_000,
+    amenities: ['Ensuite', 'Shared Kitchen', 'Gated Compound', 'Prepaid Meter'],
+    images: [images.room, images.roomBath],
+  },
+  {
+    key: 'abak-shop',
+    lister: 'agent',
+    type: PropertyType.COMMERCIAL,
+    transactionType: TransactionType.LEASE,
+    listedBy: ListedBy.AGENT,
+    title: 'Abak Road Lock-up Shop',
+    description:
+      'Ground-floor lock-up shop on a busy stretch of Abak Road. Three-year lease preferred. Suitable for retail, pharmacy, or POS hub.',
+    address: '112 Abak Road',
+    neighborhood: 'Abak Road',
+    latitude: 5.0288,
+    longitude: 7.8804,
+    bedrooms: null,
+    bathrooms: 1,
+    propertySize: 42,
+    landSize: null,
+    price: 3_600_000,
+    agencyFee: 360_000,
+    legalFee: 360_000,
+    amenities: ['Road Frontage', 'Roller Shutter', '3-Year Lease', 'Parking Bay'],
+    images: [images.shopFront, images.shop],
+  },
+];
+
+async function upsertUser(input: {
+  email: string;
+  name: string;
+  passwordHash: string;
+  profileImageUrl: string;
+  role?: UserRole;
+  verificationStatus?: VerificationStatus;
+}) {
+  const verificationStatus =
+    input.verificationStatus ?? VerificationStatus.VERIFIED;
+  const role = input.role ?? UserRole.USER;
+  return prisma.user.upsert({
+    where: { email: input.email },
+    update: {
+      name: input.name,
+      verificationStatus,
+      role,
+      profileImageUrl: input.profileImageUrl,
+      passwordHash: input.passwordHash,
+    },
+    create: {
+      name: input.name,
+      email: input.email,
+      passwordHash: input.passwordHash,
+      verificationStatus,
+      role,
+      profileImageUrl: input.profileImageUrl,
+    },
+  });
+}
+
+async function main() {
+  const passwordHash = await bcrypt.hash('Password123!', 12);
+
+  const users = {
+    owner: await upsertUser({
+      email: 'owner@terrava.local',
+      name: 'Chinedu Okon',
+      passwordHash,
+      profileImageUrl: 'https://ik.imagekit.io/demo/img/image_5.jpg',
+    }),
+    agent: await upsertUser({
+      email: 'seed@terrava.local',
+      name: 'Amaka Bassey',
+      passwordHash,
+      profileImageUrl: 'https://ik.imagekit.io/demo/img/image_4.jpg',
+    }),
+    tenant: await upsertUser({
+      email: 'tenant@terrava.local',
+      name: 'Imaobong Effiong',
+      passwordHash,
+      profileImageUrl: 'https://ik.imagekit.io/demo/img/image_6.jpg',
+    }),
+    buyer: await upsertUser({
+      email: 'buyer@terrava.local',
+      name: 'Ubong Akpan',
+      passwordHash,
+      profileImageUrl: 'https://ik.imagekit.io/demo/img/image_3.jpg',
+    }),
+  };
+
+  const admin = await upsertUser({
+    email: 'admin@terrava.local',
+    name: 'Terrava Admin',
+    passwordHash,
+    profileImageUrl: 'https://ik.imagekit.io/demo/img/image_1.jpg',
+    role: UserRole.ADMIN,
+    verificationStatus: VerificationStatus.VERIFIED,
+  });
+
+  const pendingUser = await upsertUser({
+    email: 'pending@terrava.local',
+    name: 'Eno Udo',
+    passwordHash,
+    profileImageUrl: 'https://ik.imagekit.io/demo/img/image_2.jpg',
+    verificationStatus: VerificationStatus.PENDING,
+  });
+
+  for (const sample of listings) {
+    const lister = users[sample.lister];
+    const pricePeriod =
+      sample.transactionType === TransactionType.SALE
+        ? PricePeriod.ONE_OFF
+        : PricePeriod.PER_YEAR;
+
+    const existingMedia = await prisma.media.findUnique({
+      where: { imageKitFileId: `seed-${sample.key}` },
+    });
+
+    let propertyId = existingMedia?.propertyId ?? null;
+    let listingId = existingMedia?.listingId ?? null;
+
+    const propertyData = {
+      type: sample.type,
+      address: sample.address,
+      city: sample.neighborhood,
+      state: 'Akwa Ibom',
+      country: 'NG',
+      latitude: sample.latitude,
+      longitude: sample.longitude,
+      bedrooms: sample.bedrooms,
+      bathrooms: sample.bathrooms,
+      propertySize: sample.propertySize,
+      landSize: sample.landSize,
+      description: sample.description,
+      amenities: [...sample.amenities],
+    };
+
+    if (!propertyId) {
+      const property = await prisma.property.create({
+        data: {
+          createdById: lister.id,
+          ...propertyData,
+        },
+      });
+      propertyId = property.id;
+    } else {
+      await prisma.property.update({
+        where: { id: propertyId },
+        data: propertyData,
+      });
+    }
+
+    const listingData = {
+      userId: lister.id,
+      transactionType: sample.transactionType,
+      listedBy: sample.listedBy,
+      pricePeriod,
+      price: sample.price,
+      agencyFee: sample.agencyFee,
+      legalFee: sample.legalFee,
+      currency: 'NGN',
+      status: ListingStatus.APPROVED,
+      title: sample.title,
+      description: sample.description,
+      submittedAt: new Date(),
+      approvedAt: new Date(),
+    };
+
+    if (!listingId) {
+      const listing = await prisma.listing.create({
+        data: {
+          propertyId,
+          ...listingData,
+        },
+      });
+      listingId = listing.id;
+    } else {
+      await prisma.listing.update({
+        where: { id: listingId },
+        data: listingData,
+      });
+    }
+
+    for (const [index, url] of sample.images.entries()) {
+      const imageKitFileId =
+        index === 0 ? `seed-${sample.key}` : `seed-${sample.key}-${index + 1}`;
+      await prisma.media.upsert({
+        where: { imageKitFileId },
+        update: {
+          url,
+          thumbnailUrl: url,
+          propertyId,
+          listingId,
+          sortOrder: index,
+        },
+        create: {
+          imageKitFileId,
+          url,
+          thumbnailUrl: url,
+          fileType: 'image/jpeg',
+          mediaType: MediaType.IMAGE,
+          sortOrder: index,
+          propertyId,
+          listingId,
+        },
+      });
+    }
+  }
+
+  const firstListingMedia = await prisma.media.findUnique({
+    where: { imageKitFileId: 'seed-glass-pavilion' },
+  });
+  const listingId = firstListingMedia?.listingId;
+
+  if (listingId) {
+    const conversation = await prisma.conversation.upsert({
+      where: {
+        listingId_buyerId: {
+          listingId,
+          buyerId: users.buyer.id,
+        },
+      },
+      update: {
+        listerId: users.owner.id,
+      },
+      create: {
+        listingId,
+        buyerId: users.buyer.id,
+        listerId: users.owner.id,
+        lastMessageAt: new Date(),
+        buyerLastReadAt: new Date(),
+      },
+    });
+
+    const existingMessage = await prisma.message.findFirst({
+      where: { conversationId: conversation.id },
+    });
+    if (!existingMessage) {
+      await prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          senderId: users.buyer.id,
+          body: 'Is the Ewet duplex still available for inspection this weekend?',
+        },
+      });
+    }
+
+    await prisma.savedListing.upsert({
+      where: {
+        userId_listingId: {
+          userId: users.buyer.id,
+          listingId,
+        },
+      },
+      update: {},
+      create: {
+        userId: users.buyer.id,
+        listingId,
+      },
+    });
+  }
+
+  const pendingListingKey = 'pending-osongama-flat';
+  const pendingListingMedia = await prisma.media.findUnique({
+    where: { imageKitFileId: `seed-${pendingListingKey}` },
+  });
+  const pendingPropertyData = {
+    type: PropertyType.APARTMENT,
+    address: '18 Osongama Close',
+    city: 'Osongama',
+    state: 'Akwa Ibom',
+    country: 'NG',
+    latitude: 5.0024,
+    longitude: 7.8971,
+    bedrooms: 2,
+    bathrooms: 2,
+    propertySize: 86,
+    landSize: null as number | null,
+    description:
+      'Two-bedroom upstairs flat awaiting review. Newly tiled, prepaid meter, and a shared compound borehole.',
+    amenities: ['Prepaid Meter', 'Tiled', 'Borehole', 'Wardrobes'],
+  };
+
+  let pendingPropertyId = pendingListingMedia?.propertyId ?? null;
+  let pendingListingId = pendingListingMedia?.listingId ?? null;
+
+  if (!pendingPropertyId) {
+    const property = await prisma.property.create({
+      data: {
+        createdById: users.owner.id,
+        ...pendingPropertyData,
+      },
+    });
+    pendingPropertyId = property.id;
+  } else {
+    await prisma.property.update({
+      where: { id: pendingPropertyId },
+      data: pendingPropertyData,
+    });
+  }
+
+  const pendingListingData = {
+    userId: users.owner.id,
+    transactionType: TransactionType.RENT,
+    listedBy: ListedBy.OWNER,
+    pricePeriod: PricePeriod.PER_YEAR,
+    price: 1_500_000,
+    agencyFee: null as number | null,
+    legalFee: 150_000,
+    currency: 'NGN',
+    status: ListingStatus.PENDING_REVIEW,
+    title: 'Osongama 2-Bed Flat (Pending Review)',
+    description: pendingPropertyData.description,
+    submittedAt: new Date(),
+    approvedAt: null as Date | null,
+    rejectedAt: null as Date | null,
+    reviewNote: null as string | null,
+  };
+
+  if (!pendingListingId) {
+    const listing = await prisma.listing.create({
+      data: {
+        propertyId: pendingPropertyId,
+        ...pendingListingData,
+      },
+    });
+    pendingListingId = listing.id;
+  } else {
+    await prisma.listing.update({
+      where: { id: pendingListingId },
+      data: pendingListingData,
+    });
+  }
+
+  await prisma.media.upsert({
+    where: { imageKitFileId: `seed-${pendingListingKey}` },
+    update: {
+      url: images.apartment,
+      thumbnailUrl: images.apartment,
+      propertyId: pendingPropertyId,
+      listingId: pendingListingId,
+      sortOrder: 0,
+    },
+    create: {
+      imageKitFileId: `seed-${pendingListingKey}`,
+      url: images.apartment,
+      thumbnailUrl: images.apartment,
+      fileType: 'image/jpeg',
+      mediaType: MediaType.IMAGE,
+      sortOrder: 0,
+      propertyId: pendingPropertyId,
+      listingId: pendingListingId,
+    },
+  });
+
+  console.log(
+    `Seeded ${listings.length} approved Uyo listings, 1 pending review, admin ${admin.email}, pending user ${pendingUser.email}; inquiry + saved listing for ${users.buyer.email}`,
+  );
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });
