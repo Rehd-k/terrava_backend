@@ -32,6 +32,35 @@ export class ListingMapQueryDto {
   @IsNumber()
   maxLng!: number;
 
+  @ApiPropertyOptional({
+    description: 'Circle center latitude. With lng and radiusM, only approved listings inside that circle are returned.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  lat?: number;
+
+  @ApiPropertyOptional({ description: 'Circle center longitude' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  lng?: number;
+
+  @ApiPropertyOptional({
+    description: 'Circle radius in meters around lat/lng',
+    maximum: 20000,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  @Max(20000)
+  radiusM?: number;
+
   @ApiPropertyOptional({ enum: TransactionType, isArray: true })
   @IsOptional()
   @Transform(({ value }) => {

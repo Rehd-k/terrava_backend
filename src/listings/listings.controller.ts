@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -16,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { Public } from '../common/decorators/public.decorator.js';
+import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard.js';
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface.js';
 import { CreateListingDto } from './dto/create-listing.dto.js';
 import { ListingDetailDto } from './dto/listing-detail.dto.js';
@@ -23,6 +25,7 @@ import { ListingMapQueryDto } from './dto/listing-map-query.dto.js';
 import { MapListingPinDto } from './dto/map-listing-pin.dto.js';
 import { OwnerListingDto } from './dto/owner-listing.dto.js';
 import { OwnerListingsQueryDto } from './dto/owner-listings-query.dto.js';
+import { PresenceAttestationDto } from './dto/presence-attestation.dto.js';
 import { UpdateListingDto } from './dto/update-listing.dto.js';
 import { ListingsService } from './listings.service.js';
 
@@ -33,7 +36,10 @@ export class ListingsController {
 
   @Public()
   @Get('map')
-  @ApiOperation({ summary: 'Approved listings within map bounds' })
+  @ApiOperation({
+    summary:
+      'Approved listings inside a radius, or inside map bounds when no radius is sent',
+  })
   @ApiOkResponse({ type: [MapListingPinDto] })
   findMapPins(@Query() query: ListingMapQueryDto): Promise<MapListingPinDto[]> {
     return this.listingsService.findMapPins(query);
@@ -91,15 +97,20 @@ export class ListingsController {
   submit(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
+    @Body() presence: PresenceAttestationDto,
   ): Promise<ListingDetailDto> {
-    return this.listingsService.submit(user.id, id);
+    return this.listingsService.submit(user.id, id, presence);
   }
 
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
   @ApiOperation({ summary: 'Approved listing detail' })
   @ApiOkResponse({ type: ListingDetailDto })
-  findOne(@Param('id') id: string): Promise<ListingDetailDto> {
-    return this.listingsService.findApprovedById(id);
+  findOne(
+    @CurrentUser() user: AuthenticatedUser | undefined,
+    @Param('id') id: string,
+  ): Promise<ListingDetailDto> {
+    return this.listingsService.findApprovedById(id, user?.id ?? null);
   }
 }

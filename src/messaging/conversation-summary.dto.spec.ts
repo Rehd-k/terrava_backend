@@ -10,6 +10,7 @@ import {
   VerificationStatus,
   AccountStatus,
   UserRole,
+  ConversationKind,
   type Conversation,
   type Listing,
   type Media,
@@ -22,11 +23,15 @@ function user(partial: Partial<User> & Pick<User, 'id' | 'name'>): User {
   return {
     email: `${partial.id}@terrava.local`,
     phone: null,
+    accountPurpose: null,
+    listerRole: null,
     passwordHash: null,
     profileImageUrl: null,
     verificationStatus: VerificationStatus.VERIFIED,
     accountStatus: AccountStatus.ACTIVE,
     role: UserRole.USER,
+    featuredOnHome: false,
+    homeSortOrder: 0,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...partial,
@@ -47,6 +52,10 @@ describe('ConversationSummaryDto', () => {
       price: 100 as unknown as Listing['price'],
       currency: 'USD',
       status: ListingStatus.APPROVED,
+      listedBy: 'OWNER',
+      pricePeriod: 'ONE_OFF',
+      agencyFee: null,
+      legalFee: null,
       title: 'The Glass Pavilion Villa',
       description: null,
       submittedAt: now,
@@ -60,6 +69,7 @@ describe('ConversationSummaryDto', () => {
         createdById: lister.id,
         type: PropertyType.HOUSE,
         address: '1 Crest Ridge Road',
+        unitLabel: null,
         city: 'Bel Air',
         state: 'CA',
         country: 'US',
@@ -104,7 +114,9 @@ describe('ConversationSummaryDto', () => {
 
     const conversation = {
       id: 'convo-1',
+      kind: ConversationKind.LISTING,
       listingId: listing.id,
+      pairKey: null,
       buyerId: buyer.id,
       listerId: lister.id,
       lastMessageAt: now,
@@ -126,7 +138,8 @@ describe('ConversationSummaryDto', () => {
     const asLister = ConversationSummaryDto.from(conversation, lister.id, 1);
     expect(asLister.otherUser.name).toBe('Jordan Hale');
     expect(asLister.unreadCount).toBe(1);
-    expect(asLister.listing.city).toBe('Bel Air');
+    expect(asLister.listing?.city).toBe('Bel Air');
+    expect(asLister.roommate).toBeNull();
     expect(asLister.lastMessage).toEqual(MessageDto.from(lastMessage));
 
     const asBuyer = ConversationSummaryDto.from(conversation, buyer.id, 0);

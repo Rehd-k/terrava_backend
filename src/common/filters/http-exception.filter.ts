@@ -6,53 +6,113 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+
+export function exceptionMessage(exception: unknown): string {
+  if (exception instanceof HttpException) {
+    const response = exception.getResponse();
+    if (typeof response === 'string') {
+      return response;
+    }
+    if (isRecord(response) && 'message' in response) {
+      const message = response.message;
+      if (Array.isArray(message)) {
+        return message.map(String).join(', ');
+      }
+      if (typeof message === 'string') {
+        return message;
+      }
+    }
+    return exception.message;
+  }
+
+  if (exception instanceof Error) {
+    const code = 'code' in exception ? exception.code : undefined;
+    if (typeof code === 'string') {
+      return `${exception.message} [${code}]`;
+    }
+    return exception.message;
+  }
+
+  return String(exception);
+}
 
 @Catch()
-export class HttpExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(HttpExceptionFilter.name);
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger('Exceptions');
 
   catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType() !== 'http') {
       throw exception;
     }
 
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    const request = http.getRequest<Request>();
+    const status =
+      exception instanceof HttpException
+        ? exception.getStatus()
+        : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    if (exception instanceof HttpException) {
-      const status = exception.getStatus();
-      const exceptionResponse = exception.getResponse();
-      const message =
-        typeof exceptionResponse === 'string'
-          ? exceptionResponse
-          : this.extractHttpMessage(exceptionResponse);
+    const body = exceptionBody(exception, status);
+    const path = request.originalUrl || request.url;
+    const line = `${request.method} ${status} ${path}  ${exceptionMessage(exception)}`;
 
-      response.status(status).json({
-        statusCode: status,
-        message,
-      });
-      return;
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      if (exception instanceof Error) {
+        this.logger.error(line, exception.stack);
+      } else {
+        this.logger.error(line);
+      }
+    } else {
+      this.logger.warn(line);
     }
 
-    this.logger.error(
-      exception instanceof Error ? exception.message : 'Unexpected error',
-    );
-
-    response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
-      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-      message: 'Internal server error',
-    });
+    response.status(status).json(body);
   }
+}
 
-  private extractHttpMessage(exceptionResponse: object): string | string[] {
-    if (
-      'message' in exceptionResponse &&
-      (typeof exceptionResponse.message === 'string' ||
-        Array.isArray(exceptionResponse.message))
-    ) {
-      return exceptionResponse.message;
+function exceptionBody(
+  exception: unknown,
+  status: number,
+): Record<string, unknown> {
+  let message: string | string[] = 'Internal server error';
+  let error = 'Internal Server Error';
+  const extra: Record<string, unknown> = {};
+
+  if (exception instanceof HttpException) {
+    const response = exception.getResponse();
+    if (typeof response === 'string') {
+      message = response;
+    } else if (isRecord(response)) {
+      if (typeof response.message === 'string') {
+        message = response.message;
+      } else if (Array.isArray(response.message)) {
+        message = response.message.map(String);
+      }
+      if (typeof response.error === 'string') {
+        error = response.error;
+      }
+      if (typeof response.code === 'string') {
+        extra.code = response.code;
+      }
+      if (Array.isArray(response.nearby)) {
+        extra.nearby = response.nearby;
+      }
     }
-
-    return 'Request failed';
+  } else if (exception instanceof Error) {
+    message = exception.message;
   }
+
+  return {
+    statusCode: status,
+    error,
+    message,
+    timestamp: new Date().toISOString(),
+    ...extra,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }

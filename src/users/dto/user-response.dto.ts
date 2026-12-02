@@ -5,6 +5,7 @@ import type {
   UserRole,
   VerificationStatus,
 } from '../../generated/client.js';
+import { AccountPurpose, ListedBy } from '../../generated/client.js';
 
 export class UserResponseDto {
   @ApiProperty()
@@ -18,6 +19,12 @@ export class UserResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   phone: string | null;
+
+  @ApiPropertyOptional({ enum: AccountPurpose, nullable: true })
+  accountPurpose: AccountPurpose | null;
+
+  @ApiPropertyOptional({ enum: ListedBy, nullable: true })
+  listerRole: ListedBy | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   profileImageUrl: string | null;
@@ -43,6 +50,8 @@ export class UserResponseDto {
       name: user.name,
       email: user.email,
       phone: user.phone,
+      accountPurpose: user.accountPurpose,
+      listerRole: user.listerRole,
       profileImageUrl: user.profileImageUrl,
       verificationStatus: user.verificationStatus,
       accountStatus: user.accountStatus,

@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module.js';
-import { HttpExceptionFilter } from './../src/common/filters/http-exception.filter.js';
+import { AllExceptionsFilter } from './../src/common/filters/http-exception.filter.js';
 
 describe('Health (e2e)', () => {
   let app: INestApplication<App>;
@@ -21,7 +21,7 @@ describe('Health (e2e)', () => {
         transform: true,
       }),
     );
-    app.useGlobalFilters(new HttpExceptionFilter());
+    app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
   });
 

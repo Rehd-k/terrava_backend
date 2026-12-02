@@ -7,6 +7,8 @@ import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
+import { SocialTokenService } from './social-token.service.js';
+import { WhatsappService } from './whatsapp.service.js';
 
 @Module({
   imports: [
@@ -26,7 +28,7 @@ import { JwtStrategy } from './jwt.strategy.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
-  exports: [AuthService, JwtModule],
+  providers: [AuthService, JwtStrategy, SocialTokenService, WhatsappService],
+  exports: [AuthService, JwtModule, PassportModule],
 })
 export class AuthModule {}

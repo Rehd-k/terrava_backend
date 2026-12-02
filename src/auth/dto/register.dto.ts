@@ -1,10 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
+  IsEnum,
   IsOptional,
   IsString,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
+import { AccountPurpose, ListedBy } from '../../generated/client.js';
 
 export class RegisterDto {
   @ApiProperty()
@@ -16,10 +19,23 @@ export class RegisterDto {
   @IsEmail()
   email: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ minLength: 10 })
   @IsString()
-  phone?: string;
+  @MinLength(10)
+  phone: string;
+
+  @ApiProperty({ enum: AccountPurpose })
+  @IsEnum(AccountPurpose)
+  accountPurpose: AccountPurpose;
+
+  @ApiPropertyOptional({ enum: ListedBy })
+  @ValidateIf(
+    (dto: RegisterDto) =>
+      dto.accountPurpose === AccountPurpose.LIST ||
+      dto.accountPurpose === AccountPurpose.BOTH,
+  )
+  @IsEnum(ListedBy)
+  listerRole?: ListedBy;
 
   @ApiProperty({ minLength: 8 })
   @IsString()

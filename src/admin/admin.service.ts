@@ -42,6 +42,7 @@ export class AdminService {
       pendingListings,
       liveListings,
       suspendedListings,
+      reportedRoommates,
     ] = await Promise.all([
       this.prisma.user.count({
         where: { verificationStatus: VerificationStatus.PENDING },
@@ -61,6 +62,9 @@ export class AdminService {
       this.prisma.listing.count({
         where: { status: ListingStatus.SUSPENDED },
       }),
+      this.prisma.roommateProfile.count({
+        where: { reports: { some: { dismissedAt: null } } },
+      }),
     ]);
 
     return {
@@ -70,6 +74,7 @@ export class AdminService {
       pendingListings,
       liveListings,
       suspendedListings,
+      reportedRoommates,
     };
   }
 

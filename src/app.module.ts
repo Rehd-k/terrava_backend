@@ -9,6 +9,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { type Env, validateEnv } from './config/env.validation.js';
 import { HealthModule } from './health/health.module.js';
+import { HomeModule } from './home/home.module.js';
 import { ListingsModule } from './listings/listings.module.js';
 import { LocationsModule } from './locations/locations.module.js';
 import { MediaModule } from './media/media.module.js';
@@ -20,6 +21,7 @@ import { PropertiesModule } from './properties/properties.module.js';
 import { QueuesModule } from './queues/queues.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { RoommatesModule } from './roommates/roommates.module.js';
 import { SavedPropertiesModule } from './saved-properties/saved-properties.module.js';
 import { SearchModule } from './search/search.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -58,8 +60,10 @@ import { UsersModule } from './users/users.module.js';
     NotificationsModule,
     MessagingModule,
     ReportsModule,
+    RoommatesModule,
     SavedPropertiesModule,
     SearchModule,
+    HomeModule,
     AnalyticsModule,
     AdminModule,
   ],

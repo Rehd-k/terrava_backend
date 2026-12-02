@@ -18,4 +18,7 @@ export class AdminStatsDto {
 
   @ApiProperty()
   suspendedListings!: number;
+
+  @ApiProperty()
+  reportedRoommates!: number;
 }

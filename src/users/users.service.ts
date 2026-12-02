@@ -49,6 +49,12 @@ export class UsersService {
     if (dto.profileImageUrl !== undefined) {
       data.profileImageUrl = dto.profileImageUrl?.trim() || null;
     }
+    if (dto.accountPurpose != null) {
+      data.accountPurpose = dto.accountPurpose;
+    }
+    if (dto.listerRole != null) {
+      data.listerRole = dto.listerRole;
+    }
 
     try {
       return await this.prisma.user.update({ where: { id }, data });

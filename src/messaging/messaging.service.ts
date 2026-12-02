@@ -6,10 +6,13 @@ import {
 } from '@nestjs/common';
 import {
   ListingStatus,
+  ConversationKind,
   type Prisma,
 } from '../generated/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { CreateConversationDto } from './dto/create-conversation.dto.js';
+import { RoommatesService } from '../roommates/roommates.service.js';
+import { RoommateThreadContextDto } from '../roommates/dto/roommate.dto.js';
+import type { CreateConversationDto, StartRoommateConversationDto } from './dto/create-conversation.dto.js';
 import {
   ConversationSummaryDto,
   type ConversationWithRelations,
@@ -41,6 +44,7 @@ export class MessagingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: MessagingGateway,
+    private readonly roommates: RoommatesService,
   ) {}
 
   async listConversations(userId: string): Promise<ConversationSummaryDto[]> {
@@ -63,11 +67,19 @@ export class MessagingService {
       userId,
     );
 
+    const contexts = await this.roommates.threadContexts(
+      userId,
+      conversations
+        .filter((conversation) => conversation.kind === ConversationKind.ROOMMATE)
+        .map((conversation) => this.otherUserId(conversation, userId)),
+    );
+
     return conversations.map((conversation) =>
       ConversationSummaryDto.from(
         conversation,
         userId,
         unreadById.get(conversation.id) ?? 0,
+        this.roommateContext(conversation, userId, contexts),
       ),
     );
   }
@@ -105,21 +117,7 @@ export class MessagingService {
       userId,
       conversationId,
     );
-    const unreadById = await this.unreadCountsFor(
-      [
-        {
-          id: conversation.id,
-          lastReadAt: this.lastReadAt(conversation, userId),
-        },
-      ],
-      userId,
-    );
-
-    return ConversationSummaryDto.from(
-      conversation,
-      userId,
-      unreadById.get(conversation.id) ?? 0,
-    );
+    return this.toSummary(conversation, userId);
   }
 
   async startConversation(
@@ -163,6 +161,36 @@ export class MessagingService {
       await this.sendMessage(userId, conversation.id, dto.message.trim());
       return this.getConversation(userId, conversation.id);
     }
+
+    return this.toSummary(conversation, userId);
+  }
+
+  async startRoommateConversation(
+    userId: string,
+    dto: StartRoommateConversationDto,
+  ): Promise<ConversationSummaryDto> {
+    const pairKey = [userId, dto.userId].sort().join(':');
+    const [buyerId, listerId] = pairKey.split(':') as [string, string];
+
+    const existing = await this.prisma.conversation.findUnique({
+      where: { pairKey },
+      include: conversationInclude,
+    });
+    if (existing) {
+      return this.toSummary(existing, userId);
+    }
+
+    await this.roommates.assertCanMessage(userId, dto.userId);
+
+    const conversation = await this.prisma.conversation.create({
+      data: {
+        kind: ConversationKind.ROOMMATE,
+        pairKey,
+        buyerId,
+        listerId,
+      },
+      include: conversationInclude,
+    });
 
     return this.toSummary(conversation, userId);
   }
@@ -363,6 +391,43 @@ export class MessagingService {
       conversation,
       viewerId,
       unreadById.get(conversation.id) ?? 0,
+      await this.roommateContextFor(conversation, viewerId),
     );
+  }
+
+  private otherUserId(
+    conversation: { buyerId: string; listerId: string },
+    viewerId: string,
+  ): string {
+    return conversation.buyerId === viewerId
+      ? conversation.listerId
+      : conversation.buyerId;
+  }
+
+  private roommateContext(
+    conversation: ConversationWithRelations,
+    viewerId: string,
+    contexts: Map<string, RoommateThreadContextDto>,
+  ): RoommateThreadContextDto | null {
+    if (conversation.kind !== ConversationKind.ROOMMATE) {
+      return null;
+    }
+    return (
+      contexts.get(this.otherUserId(conversation, viewerId)) ??
+      RoommateThreadContextDto.unavailable()
+    );
+  }
+
+  private async roommateContextFor(
+    conversation: ConversationWithRelations,
+    viewerId: string,
+  ): Promise<RoommateThreadContextDto | null> {
+    if (conversation.kind !== ConversationKind.ROOMMATE) {
+      return null;
+    }
+    const contexts = await this.roommates.threadContexts(viewerId, [
+      this.otherUserId(conversation, viewerId),
+    ]);
+    return this.roommateContext(conversation, viewerId, contexts);
   }
 }

@@ -2,12 +2,17 @@ import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import bcrypt from 'bcrypt';
 import {
+  AccountPurpose,
+  ConversationKind,
   ListedBy,
   ListingStatus,
   MediaType,
   PricePeriod,
   PrismaClient,
+  PromoAction,
   PropertyType,
+  RoommateProfileStatus,
+  RoommateRole,
   TransactionType,
   UserRole,
   VerificationStatus,
@@ -678,9 +683,403 @@ async function main() {
     },
   });
 
+  const roommates = await seedRoommates({
+    ownerId: users.owner.id,
+    agentId: users.agent.id,
+    tenantId: users.tenant.id,
+    buyerId: users.buyer.id,
+    pendingId: pendingUser.id,
+    passwordHash,
+  });
+
+  await seedHome();
+
   console.log(
-    `Seeded ${listings.length} approved Uyo listings, 1 pending review, admin ${admin.email}, pending user ${pendingUser.email}; inquiry + saved listing for ${users.buyer.email}`,
+    `Seeded ${listings.length} approved Uyo listings, 1 pending review, admin ${admin.email}, pending user ${pendingUser.email}; inquiry + saved listing for ${users.buyer.email}; ${roommates} roommate profiles`,
   );
+}
+
+async function seedHome() {
+  await prisma.user.update({
+    where: { email: 'seed@terrava.local' },
+    data: {
+      listerRole: ListedBy.AGENT,
+      accountPurpose: AccountPurpose.LIST,
+      featuredOnHome: true,
+      homeSortOrder: 0,
+    },
+  });
+
+  const slides = [
+    {
+      headline: "Explore the world's finest homes",
+      imageUrl: images.villa,
+      key: 'horizon-residence',
+    },
+    {
+      headline: 'Find your next home',
+      imageUrl: images.duplex,
+      key: 'glass-pavilion',
+    },
+    {
+      headline: 'The best homes, gathered for you',
+      imageUrl: images.bungalow,
+      key: 'cedar-slate',
+    },
+  ];
+
+  for (const [index, slide] of slides.entries()) {
+    const listingId = await listingIdFor(slide.key);
+    const data = {
+      imageUrl: slide.imageUrl,
+      sortOrder: index,
+      active: true,
+      listingId,
+    };
+    const existing = await prisma.heroSlide.findFirst({
+      where: { headline: slide.headline },
+    });
+    if (existing) {
+      await prisma.heroSlide.update({ where: { id: existing.id }, data });
+    } else {
+      await prisma.heroSlide.create({
+        data: { headline: slide.headline, ...data },
+      });
+    }
+  }
+
+  const sell = await prisma.promoCard.findFirst({
+    where: { title: 'Looking to Sell?' },
+  });
+  if (!sell) {
+    await prisma.promoCard.create({
+      data: {
+        icon: 'home_work',
+        title: 'Looking to Sell?',
+        body: 'Connect with millions of discerning property buyers, affluent clients and premier investors around the nation.',
+        sortOrder: 0,
+        active: true,
+        buttons: {
+          create: [
+            {
+              label: 'Get started now',
+              action: PromoAction.LIST_PROPERTY,
+              sortOrder: 0,
+            },
+            {
+              label: 'Get free property valuation',
+              action: PromoAction.LIST_PROPERTY,
+              sortOrder: 1,
+            },
+          ],
+        },
+      },
+    });
+  }
+}
+
+async function listingIdFor(key: string) {
+  const media = await prisma.media.findUnique({
+    where: { imageKitFileId: `seed-${key}` },
+    select: { listingId: true },
+  });
+  return media?.listingId ?? null;
+}
+
+async function seedRoommates(input: {
+  ownerId: string;
+  agentId: string;
+  tenantId: string;
+  buyerId: string;
+  pendingId: string;
+  passwordHash: string;
+}) {
+  const portraits = {
+    ada: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=800&q=80',
+    tunde:
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&q=80',
+    grace:
+      'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=800&q=80',
+    emem: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80',
+    samuel:
+      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=800&q=80',
+    blessing:
+      'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=800&q=80',
+    idara:
+      'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=800&q=80',
+    kufre:
+      'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=800&q=80',
+  };
+
+  const ada = await upsertUser({
+    email: 'ada@terrava.local',
+    name: 'Adaeze Nwankwo',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.ada,
+  });
+  const tunde = await upsertUser({
+    email: 'tunde@terrava.local',
+    name: 'Tunde Adeyemi',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.tunde,
+    verificationStatus: VerificationStatus.UNVERIFIED,
+  });
+  const grace = await upsertUser({
+    email: 'grace@terrava.local',
+    name: 'Grace Essien',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.grace,
+  });
+  const emem = await upsertUser({
+    email: 'emem@terrava.local',
+    name: 'Emem George',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.emem,
+  });
+  const samuel = await upsertUser({
+    email: 'samuel@terrava.local',
+    name: 'Samuel Udoh',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.samuel,
+  });
+  const blessing = await upsertUser({
+    email: 'blessing@terrava.local',
+    name: 'Blessing Harry',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.blessing,
+  });
+  const idara = await upsertUser({
+    email: 'idara@terrava.local',
+    name: 'Idara Ekanem',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.idara,
+  });
+  const kufre = await upsertUser({
+    email: 'kufre@terrava.local',
+    name: 'Kufre Sunday',
+    passwordHash: input.passwordHash,
+    profileImageUrl: portraits.kufre,
+  });
+
+  const [itamRoomId, ewetRentId, wellingtonId] = await Promise.all([
+    listingIdFor('itam-room'),
+    listingIdFor('ewet-rent'),
+    listingIdFor('wellington-rent'),
+  ]);
+
+  const profiles: Array<{
+    userId: string;
+    role: RoommateRole;
+    area: string;
+    radiusKm: number | null;
+    monthlyAmount: number;
+    moveInMonth: Date;
+    bio: string;
+    listingId: string | null;
+    publishedAt: Date;
+  }> = [
+    {
+      userId: input.tenantId,
+      role: RoommateRole.HAVE_PLACE,
+      area: 'Itam',
+      radiusKm: null,
+      monthlyAmount: 45_000,
+      moveInMonth: month(2026, 11),
+      bio: 'Moving out of an ensuite room in a quiet gated compound. Shared kitchen, prepaid meter, and the courtyard is calm after 9.',
+      listingId: itamRoomId,
+      publishedAt: daysAgo(1),
+    },
+    {
+      userId: input.ownerId,
+      role: RoommateRole.HAVE_PLACE,
+      area: 'Ewet Housing',
+      radiusKm: null,
+      monthlyAmount: 80_000,
+      moveInMonth: month(2026, 11),
+      bio: 'Landlord on site. One room in the two-bed is free. Inverter and borehole, no smoking in the flat.',
+      listingId: ewetRentId,
+      publishedAt: daysAgo(2),
+    },
+    {
+      userId: input.agentId,
+      role: RoommateRole.HAVE_PLACE,
+      area: 'Wellington Bassey',
+      radiusKm: null,
+      monthlyAmount: 95_000,
+      moveInMonth: month(2026, 12),
+      bio: 'Looking for one person to share the Wellington flat. Newly painted, wardrobes in every room, close to the ring road.',
+      listingId: wellingtonId,
+      publishedAt: daysAgo(3),
+    },
+    {
+      userId: input.buyerId,
+      role: RoommateRole.NEED_PLACE,
+      area: 'Ewet Housing',
+      radiusKm: 15,
+      monthlyAmount: 90_000,
+      moveInMonth: month(2026, 11),
+      bio: 'Working in Uyo and want a quiet estate. I cook, I am out by 8, and I can move in next month.',
+      listingId: null,
+      publishedAt: daysAgo(0),
+    },
+    {
+      userId: input.pendingId,
+      role: RoommateRole.NEED_PLACE,
+      area: 'Osongama',
+      radiusKm: 5,
+      monthlyAmount: 50_000,
+      moveInMonth: month(2026, 10),
+      bio: 'NYSC in Uyo. I need a room near Osongama and can pay as soon as the month starts.',
+      listingId: null,
+      publishedAt: daysAgo(4),
+    },
+    {
+      userId: ada.id,
+      role: RoommateRole.NEED_PLACE,
+      area: 'Shelter Afrique',
+      radiusKm: 15,
+      monthlyAmount: 120_000,
+      moveInMonth: month(2026, 12),
+      bio: 'Product designer, usually home by evening. I want a clean flat and I am fine sharing a kitchen.',
+      listingId: null,
+      publishedAt: daysAgo(5),
+    },
+    {
+      userId: tunde.id,
+      role: RoommateRole.HAVE_PLACE,
+      area: 'Shelter Afrique',
+      radiusKm: null,
+      monthlyAmount: 110_000,
+      moveInMonth: month(2027, 1),
+      bio: 'Spare room in a family house off Atiku Abubakar. Gated street, study you can use, no parties.',
+      listingId: null,
+      publishedAt: daysAgo(6),
+    },
+    {
+      userId: grace.id,
+      role: RoommateRole.NEED_PLACE,
+      area: 'Aka Offot',
+      radiusKm: 30,
+      monthlyAmount: 70_000,
+      moveInMonth: month(2026, 11),
+      bio: 'Nurse on shift work. I need somewhere I can sleep in the daytime. Budget is firm.',
+      listingId: null,
+      publishedAt: daysAgo(7),
+    },
+    {
+      userId: emem.id,
+      role: RoommateRole.HAVE_PLACE,
+      area: 'Itam',
+      radiusKm: null,
+      monthlyAmount: 40_000,
+      moveInMonth: month(2026, 10),
+      bio: 'Room in a compound of four. Shared kitchen, borehole, and a generator we run in the evening.',
+      listingId: null,
+      publishedAt: daysAgo(8),
+    },
+    {
+      userId: samuel.id,
+      role: RoommateRole.NEED_PLACE,
+      area: 'Aka Offot',
+      radiusKm: 5,
+      monthlyAmount: 65_000,
+      moveInMonth: month(2026, 12),
+      bio: 'Lecturer at the university. Quiet, no smoking, and I would rather be walking distance from Aka Road.',
+      listingId: null,
+      publishedAt: daysAgo(9),
+    },
+    {
+      userId: blessing.id,
+      role: RoommateRole.HAVE_PLACE,
+      area: 'Ewet Housing',
+      radiusKm: null,
+      monthlyAmount: 75_000,
+      moveInMonth: month(2026, 11),
+      bio: 'I have the second bedroom in a bungalow. Fruit trees, borehole, and the street is residential.',
+      listingId: null,
+      publishedAt: daysAgo(10),
+    },
+    {
+      userId: idara.id,
+      role: RoommateRole.NEED_PLACE,
+      area: 'Wellington Bassey',
+      radiusKm: 15,
+      monthlyAmount: 100_000,
+      moveInMonth: month(2027, 1),
+      bio: 'Moving back to Uyo in January. I work from home two days a week and I keep the place tidy.',
+      listingId: null,
+      publishedAt: daysAgo(11),
+    },
+    {
+      userId: kufre.id,
+      role: RoommateRole.HAVE_PLACE,
+      area: 'Osongama',
+      radiusKm: null,
+      monthlyAmount: 55_000,
+      moveInMonth: month(2026, 12),
+      bio: 'Self-contained room behind the main house. You get your own entrance, and rent includes water.',
+      listingId: null,
+      publishedAt: daysAgo(12),
+    },
+  ];
+
+  for (const profile of profiles) {
+    const data = {
+      role: profile.role,
+      area: profile.area,
+      radiusKm: profile.radiusKm,
+      monthlyAmount: profile.monthlyAmount,
+      moveInMonth: profile.moveInMonth,
+      bio: profile.bio,
+      listingId: profile.listingId,
+      status: RoommateProfileStatus.LIVE,
+      publishedAt: profile.publishedAt,
+    };
+    await prisma.roommateProfile.upsert({
+      where: { userId: profile.userId },
+      update: data,
+      create: { userId: profile.userId, ...data },
+    });
+  }
+
+  const pairKey = [input.buyerId, input.tenantId].sort().join(':');
+  const [firstId, secondId] = pairKey.split(':') as [string, string];
+  const thread = await prisma.conversation.upsert({
+    where: { pairKey },
+    update: { kind: ConversationKind.ROOMMATE },
+    create: {
+      kind: ConversationKind.ROOMMATE,
+      pairKey,
+      buyerId: firstId,
+      listerId: secondId,
+      lastMessageAt: new Date(),
+      buyerLastReadAt: new Date(),
+    },
+  });
+  const existingThreadMessage = await prisma.message.findFirst({
+    where: { conversationId: thread.id },
+  });
+  if (!existingThreadMessage) {
+    await prisma.message.create({
+      data: {
+        conversationId: thread.id,
+        senderId: input.buyerId,
+        body: 'Is the Itam ensuite still open for November? I can come by this weekend.',
+      },
+    });
+  }
+
+  return profiles.length;
+}
+
+function month(year: number, monthNumber: number) {
+  return new Date(Date.UTC(year, monthNumber - 1, 1));
+}
+
+function daysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return date;
 }
 
 main()

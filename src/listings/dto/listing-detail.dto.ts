@@ -49,6 +49,9 @@ export class ListingPropertyDto {
   address!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
+  unitLabel!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
   city!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -91,6 +94,9 @@ export class ListingListerDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   profileImageUrl!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  phone!: string | null;
 
   @ApiProperty({ enum: VerificationStatus })
   verificationStatus!: VerificationStatus;
@@ -151,12 +157,20 @@ export class ListingDetailDto {
   @ApiProperty()
   updatedAt!: Date;
 
+  @ApiProperty()
+  viewCount!: number;
+
+  @ApiProperty()
+  saveCount!: number;
+
   static from(
     listing: Listing & {
       property: Property;
       media: Media[];
       user: User;
+      _count: { savedBy: number };
     },
+    viewCount = listing.viewCount,
   ): ListingDetailDto {
     const media = [...listing.media]
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -186,6 +200,7 @@ export class ListingDetailDto {
         id: listing.property.id,
         type: listing.property.type,
         address: listing.property.address,
+        unitLabel: listing.property.unitLabel,
         city: listing.property.city,
         state: listing.property.state,
         country: listing.property.country,
@@ -203,10 +218,13 @@ export class ListingDetailDto {
         id: listing.user.id,
         name: listing.user.name,
         profileImageUrl: listing.user.profileImageUrl,
+        phone: listing.user.phone,
         verificationStatus: listing.user.verificationStatus,
       },
       createdAt: listing.createdAt,
       updatedAt: listing.updatedAt,
+      viewCount,
+      saveCount: listing._count.savedBy,
     };
   }
 }

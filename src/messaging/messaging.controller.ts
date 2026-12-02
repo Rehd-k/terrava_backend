@@ -16,7 +16,10 @@ import {
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface.js';
 import { ConversationSummaryDto } from './dto/conversation-summary.dto.js';
-import { CreateConversationDto } from './dto/create-conversation.dto.js';
+import {
+  CreateConversationDto,
+  StartRoommateConversationDto,
+} from './dto/create-conversation.dto.js';
 import { ListMessagesQueryDto } from './dto/list-messages-query.dto.js';
 import { MessageDto } from './dto/message.dto.js';
 import { MessagePageDto } from './dto/message-page.dto.js';
@@ -58,6 +61,18 @@ export class MessagingController {
     @Body() dto: CreateConversationDto,
   ): Promise<ConversationSummaryDto> {
     return this.messagingService.startConversation(user.id, dto);
+  }
+
+  @Post('conversations/roommate')
+  @ApiOperation({
+    summary: 'Start or reopen the roommate thread with another account',
+  })
+  @ApiCreatedResponse({ type: ConversationSummaryDto })
+  startRoommateConversation(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: StartRoommateConversationDto,
+  ): Promise<ConversationSummaryDto> {
+    return this.messagingService.startRoommateConversation(user.id, dto);
   }
 
   @Get('conversations/:id')

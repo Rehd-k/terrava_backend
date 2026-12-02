@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ConversationKind,
   MediaType,
   TransactionType,
   VerificationStatus,
@@ -10,6 +11,7 @@ import {
   type Property,
   type User,
 } from '../../generated/client.js';
+import { RoommateThreadContextDto } from '../../roommates/dto/roommate.dto.js';
 import { MessageDto } from './message.dto.js';
 
 export class ConversationUserDto {
@@ -72,7 +74,7 @@ export class ConversationListingDto {
 }
 
 export type ConversationWithRelations = Conversation & {
-  listing: Listing & { property: Property; media: Media[] };
+  listing: (Listing & { property: Property; media: Media[] }) | null;
   buyer: User;
   lister: User;
   messages: Message[];
@@ -82,8 +84,14 @@ export class ConversationSummaryDto {
   @ApiProperty()
   id!: string;
 
-  @ApiProperty({ type: ConversationListingDto })
-  listing!: ConversationListingDto;
+  @ApiProperty({ enum: ConversationKind })
+  kind!: ConversationKind;
+
+  @ApiPropertyOptional({ type: ConversationListingDto, nullable: true })
+  listing!: ConversationListingDto | null;
+
+  @ApiPropertyOptional({ type: RoommateThreadContextDto, nullable: true })
+  roommate!: RoommateThreadContextDto | null;
 
   @ApiProperty({ type: ConversationUserDto })
   otherUser!: ConversationUserDto;
@@ -107,6 +115,7 @@ export class ConversationSummaryDto {
     conversation: ConversationWithRelations,
     viewerId: string,
     unreadCount: number,
+    roommate: RoommateThreadContextDto | null = null,
   ): ConversationSummaryDto {
     const otherUser =
       conversation.buyerId === viewerId
@@ -116,7 +125,11 @@ export class ConversationSummaryDto {
 
     return {
       id: conversation.id,
-      listing: ConversationListingDto.from(conversation.listing),
+      kind: conversation.kind,
+      listing: conversation.listing
+        ? ConversationListingDto.from(conversation.listing)
+        : null,
+      roommate,
       otherUser: ConversationUserDto.from(otherUser),
       lastMessage: lastMessage ? MessageDto.from(lastMessage) : null,
       unreadCount,

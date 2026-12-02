@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
+export class StartRoommateConversationDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  userId!: string;
+}
+
 export class CreateConversationDto {
   @ApiProperty()
   @IsString()

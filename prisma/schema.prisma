@@ -12,10 +12,43 @@ enum UserRole {
   ADMIN
 }
 
+enum AccountPurpose {
+  BROWSE
+  LIST
+  BOTH
+}
+
 enum AccountStatus {
   ACTIVE
   SUSPENDED
   DEACTIVATED
+}
+
+enum RoommateRole {
+  NEED_PLACE
+  HAVE_PLACE
+}
+
+enum RoommateProfileStatus {
+  LIVE
+  HIDDEN
+}
+
+enum RoommateReportReason {
+  FAKE_PROFILE
+  HARASSMENT
+  SCAM
+  OTHER
+}
+
+enum RoommateSwipeDirection {
+  LIKE
+  PASS
+}
+
+enum ConversationKind {
+  LISTING
+  ROOMMATE
 }
 
 enum VerificationStatus {
@@ -47,6 +80,7 @@ enum ListedBy {
   OWNER
   AGENT
   TENANT
+  ESTATE_MANAGER
 }
 
 enum PricePeriod {
@@ -69,16 +103,28 @@ enum MediaType {
   VIDEO
 }
 
+enum PromoAction {
+  LIST_PROPERTY
+  SIGN_IN
+  OPEN_URL
+  SEARCH
+  OPEN_LISTING
+}
+
 model User {
   id                 String             @id @default(cuid())
   name               String
   email              String             @unique
   phone              String?            @unique
+  accountPurpose     AccountPurpose?
+  listerRole         ListedBy?
   passwordHash       String?
   profileImageUrl    String?
   verificationStatus VerificationStatus @default(UNVERIFIED)
   accountStatus      AccountStatus      @default(ACTIVE)
   role               UserRole           @default(USER)
+  featuredOnHome     Boolean            @default(false)
+  homeSortOrder      Int                @default(0)
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
@@ -88,6 +134,13 @@ model User {
   conversationsAsLister Conversation[]  @relation("ConversationLister")
   sentMessages          Message[]
   savedListings         SavedListing[]
+  roommateProfile        RoommateProfile?
+  roommateReportsFiled   RoommateReport[] @relation("RoommateReporter")
+  roommateSwipesMade     RoommateSwipe[]  @relation("RoommateSwipeActor")
+  roommateSwipesReceived RoommateSwipe[]  @relation("RoommateSwipeTarget")
+  listingViews           ListingView[]
+  searchEvents           SearchEvent[]
+  passwordResets         PasswordReset[]
 
   @@index([email])
   @@index([phone])
@@ -102,6 +155,7 @@ model Property {
   createdBy    User         @relation("PropertyCreator", fields: [createdById], references: [id])
   type         PropertyType
   address      String?
+  unitLabel    String?
   city         String?
   state        String?
   country      String?
@@ -146,12 +200,16 @@ model Listing {
   approvedAt      DateTime?
   rejectedAt      DateTime?
   reviewNote      String?         @db.Text
+  viewCount       Int             @default(0)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  media         Media[]
-  conversations Conversation[]
-  savedBy       SavedListing[]
+  media             Media[]
+  conversations     Conversation[]
+  savedBy           SavedListing[]
+  roommateProfiles  RoommateProfile[]
+  heroSlides        HeroSlide[]
+  views             ListingView[]
 
   @@index([status])
   @@index([propertyId])
@@ -182,18 +240,20 @@ model Media {
 }
 
 model Conversation {
-  id               String    @id @default(cuid())
-  listingId        String
-  listing          Listing   @relation(fields: [listingId], references: [id])
+  id               String           @id @default(cuid())
+  kind             ConversationKind @default(LISTING)
+  listingId        String?
+  listing          Listing?         @relation(fields: [listingId], references: [id])
+  pairKey          String?          @unique
   buyerId          String
-  buyer            User      @relation("ConversationBuyer", fields: [buyerId], references: [id])
+  buyer            User             @relation("ConversationBuyer", fields: [buyerId], references: [id])
   listerId         String
-  lister           User      @relation("ConversationLister", fields: [listerId], references: [id])
+  lister           User             @relation("ConversationLister", fields: [listerId], references: [id])
   lastMessageAt    DateTime?
   buyerLastReadAt  DateTime?
   listerLastReadAt DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
   messages Message[]
 
@@ -201,6 +261,61 @@ model Conversation {
   @@index([buyerId])
   @@index([listerId])
   @@index([lastMessageAt])
+}
+
+model RoommateProfile {
+  id            String                 @id @default(cuid())
+  userId        String                 @unique
+  user          User                   @relation(fields: [userId], references: [id])
+  role          RoommateRole
+  area          String                 @db.VarChar(80)
+  radiusKm      Int?
+  monthlyAmount Decimal                @db.Decimal(14, 2)
+  moveInMonth   DateTime               @db.Date
+  bio           String?                @db.VarChar(280)
+  listingId     String?
+  listing       Listing?               @relation(fields: [listingId], references: [id])
+  status        RoommateProfileStatus  @default(LIVE)
+  publishedAt   DateTime
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  reports RoommateReport[]
+
+  @@index([status, publishedAt])
+  @@index([listingId])
+}
+
+model RoommateReport {
+  id          String               @id @default(cuid())
+  profileId   String
+  profile     RoommateProfile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  reporterId  String
+  reporter    User                 @relation("RoommateReporter", fields: [reporterId], references: [id])
+  reason      RoommateReportReason
+  dismissedAt DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@unique([profileId, reporterId])
+  @@index([dismissedAt])
+  @@index([reporterId])
+}
+
+model RoommateSwipe {
+  id        String                 @id @default(cuid())
+  actorId   String
+  actor     User                   @relation("RoommateSwipeActor", fields: [actorId], references: [id])
+  targetId  String
+  target    User                   @relation("RoommateSwipeTarget", fields: [targetId], references: [id])
+  direction RoommateSwipeDirection
+  reason    String?                @db.VarChar(280)
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  @@unique([actorId, targetId])
+  @@index([actorId])
+  @@index([targetId, direction])
 }
 
 model Message {
@@ -215,6 +330,119 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@index([senderId])
+}
+
+model HeroSlide {
+  id        String   @id @default(cuid())
+  imageUrl  String
+  headline  String
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  listingId String?
+  listing   Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, sortOrder])
+  @@index([listingId])
+}
+
+model PromoCard {
+  id        String        @id @default(cuid())
+  icon      String
+  title     String
+  body      String        @db.Text
+  sortOrder Int           @default(0)
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  buttons   PromoButton[]
+
+  @@index([active, sortOrder])
+}
+
+model PromoButton {
+  id        String      @id @default(cuid())
+  cardId    String
+  card      PromoCard   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  label     String
+  action    PromoAction
+  value     String?
+  sortOrder Int         @default(0)
+
+  @@index([cardId, sortOrder])
+}
+
+model Story {
+  id           String    @id @default(cuid())
+  title        String
+  mediaType    MediaType
+  mediaUrl     String
+  thumbnailUrl String?
+  linkUrl      String
+  sortOrder    Int       @default(0)
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model PopularSearchTerm {
+  id        String   @id @default(cuid())
+  label     String
+  query     String
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+model ListingView {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  viewedAt  DateTime @default(now())
+
+  @@unique([userId, listingId])
+  @@index([userId, viewedAt])
+  @@index([listingId])
+}
+
+model SearchEvent {
+  id        String   @id @default(cuid())
+  query     String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([query, createdAt])
+  @@index([userId])
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model SavedListing {

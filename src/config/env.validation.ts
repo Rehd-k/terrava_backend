@@ -2,6 +2,7 @@ import { plainToInstance, Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsOptional,
   IsString,
   Min,
   MinLength,
@@ -51,6 +52,24 @@ export class EnvironmentVariables {
   @IsInt()
   @Min(1)
   THROTTLE_LIMIT: number;
+
+  @IsOptional()
+  @IsString()
+  GOOGLE_CLIENT_IDS?: string;
+
+  @IsOptional()
+  @IsString()
+  APPLE_CLIENT_IDS?: string;
+
+  /// WhatsApp Cloud API token. When blank, reset codes are printed to the log.
+  @IsOptional()
+  @IsString()
+  WHATSAPP_TOKEN?: string;
+
+  /// WhatsApp Cloud API phone number id. Required together with the token.
+  @IsOptional()
+  @IsString()
+  WHATSAPP_PHONE_NUMBER_ID?: string;
 }
 
 export type Env = EnvironmentVariables;

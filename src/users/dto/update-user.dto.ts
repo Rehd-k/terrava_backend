@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MinLength, ValidateIf } from 'class-validator';
+import { AccountPurpose, ListedBy } from '../../generated/client.js';
 
 export class UpdateUserDto {
   @ApiPropertyOptional()
@@ -17,4 +18,18 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   profileImageUrl?: string | null;
+
+  @ApiPropertyOptional({ enum: AccountPurpose })
+  @IsOptional()
+  @IsEnum(AccountPurpose)
+  accountPurpose?: AccountPurpose;
+
+  @ApiPropertyOptional({ enum: ListedBy })
+  @ValidateIf(
+    (dto: UpdateUserDto) =>
+      dto.accountPurpose === AccountPurpose.LIST ||
+      dto.accountPurpose === AccountPurpose.BOTH,
+  )
+  @IsEnum(ListedBy)
+  listerRole?: ListedBy;
 }

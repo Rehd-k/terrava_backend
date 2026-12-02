@@ -96,4 +96,7 @@ export const listingDetailInclude = {
     orderBy: { sortOrder: 'asc' as const },
   },
   user: true,
+  _count: {
+    select: { savedBy: true },
+  },
 } satisfies Prisma.ListingInclude;

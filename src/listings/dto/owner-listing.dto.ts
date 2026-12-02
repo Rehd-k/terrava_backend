@@ -45,6 +45,9 @@ export class OwnerListingDto {
   address!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
+  unitLabel!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
   city!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
@@ -88,6 +91,7 @@ export class OwnerListingDto {
       status: listing.status,
       thumbnailUrl: firstImage?.thumbnailUrl ?? firstImage?.url ?? null,
       address: listing.property.address,
+      unitLabel: listing.property.unitLabel,
       city: listing.property.city,
       state: listing.property.state,
       landSize: toNumber(listing.property.landSize),

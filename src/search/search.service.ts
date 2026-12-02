@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { HomeActivityService } from '../home/home-activity.service.js';
 import { MapListingPinDto } from '../listings/dto/map-listing-pin.dto.js';
 import {
   buildApprovedListingWhere,
@@ -9,9 +10,15 @@ import type { SearchQueryDto } from './dto/search-query.dto.js';
 
 @Injectable()
 export class SearchService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly activity: HomeActivityService,
+  ) {}
 
-  async search(query: SearchQueryDto): Promise<MapListingPinDto[]> {
+  async search(
+    query: SearchQueryDto,
+    userId?: string | null,
+  ): Promise<MapListingPinDto[]> {
     const hasBounds =
       query.minLat != null &&
       query.maxLat != null &&
@@ -41,6 +48,7 @@ export class SearchService {
       orderBy: { updatedAt: 'desc' },
     });
 
+    await this.activity.recordSearch(query.q, userId);
     return listings.map((listing) => MapListingPinDto.from(listing));
   }
 }

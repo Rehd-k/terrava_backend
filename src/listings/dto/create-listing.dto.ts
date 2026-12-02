@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -9,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import {
   ListedBy,
@@ -16,6 +20,7 @@ import {
   PropertyType,
   TransactionType,
 } from '../../generated/client.js';
+import { PresenceAttestationDto } from './presence-attestation.dto.js';
 
 export class CreateListingDto {
   @ApiProperty({ enum: PropertyType })
@@ -39,6 +44,25 @@ export class CreateListingDto {
   @Min(-180)
   @Max(180)
   longitude!: number;
+
+  @ApiProperty({ type: PresenceAttestationDto })
+  @ValidateNested()
+  @Type(() => PresenceAttestationDto)
+  presence!: PresenceAttestationDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Set after the lister confirms a nearby listing is a different property.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeNearbyConflict?: boolean;
+
+  @ApiPropertyOptional({ example: '3B' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  unitLabel?: string;
 
   @ApiPropertyOptional({ default: 0 })
   @IsOptional()
@@ -140,4 +164,12 @@ export class CreateListingDto {
   @IsNumber()
   @Min(0)
   bathrooms?: number;
+
+  @ApiPropertyOptional({ type: [String], maxItems: 40 })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  amenities?: string[];
 }
